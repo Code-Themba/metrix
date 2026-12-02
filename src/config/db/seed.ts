@@ -44,6 +44,34 @@ const SEED_PRODUCTS = [
     unitPriceCents: 350000,
     costPriceCents: 110000,
   },
+  {
+    sku: "PRD-007",
+    name: "Inventory Sync Module",
+    category: "Software",
+    unitPriceCents: 149900,
+    costPriceCents: 25000,
+  },
+  {
+    sku: "PRD-008",
+    name: "Kitchen Display Screen",
+    category: "Hardware",
+    unitPriceCents: 429900,
+    costPriceCents: 245000,
+  },
+  {
+    sku: "PRD-009",
+    name: "24/7 Priority SLA Support",
+    category: "Services",
+    unitPriceCents: 199900,
+    costPriceCents: 60000,
+  },
+  {
+    sku: "PRD-010",
+    name: "Label Roll Mega-Pack",
+    category: "Supplies",
+    unitPriceCents: 48000,
+    costPriceCents: 22000,
+  },
 ];
 
 const REGIONS = ["Gauteng", "Western Cape", "KwaZulu-Natal", "Eastern Cape"];
