@@ -78,39 +78,6 @@ export async function getKpiSummary(days: number, region?: string) {
   };
 }
 
-// export async function getRevenueTrend(
-//   days: number,
-//   interval: "day" | "week" | "month",
-//   region?: string,
-// ) {
-//   const start = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-//   const conds = [eq(orders.status, "COMPLETED"), gte(orders.createdAt, start)];
-//   if (region && region !== "ALL") {
-//     conds.push(eq(orders.region, region));
-//   }
-
-//   const bucket = sql`DATE_TRUNC(${interval},${orders.createdAt})`;
-//   const rows = await db
-//     .select({
-//       period: sql<string>`TO_CHAR(${bucket}, 'YYYY-MM-DD')`,
-//       revenueCents: sql<number>`COALESCE(SUM(${orders.totalAmountCents}))`,
-//       costCents: sql<number>`COALESCE(SUM(${orderItems.costPriceCents} * ${orderItems.quantity}),0)::int`,
-//       ordersCount: sql<number>`COUNT(${orders.id})::int`,
-//     })
-//     .from(orders)
-//     .innerJoin(orderItems, eq(orders.id, orderItems.orderId))
-//     .where(and(...conds))
-//     .groupBy(bucket)
-//     .orderBy(bucket);
-
-//   return rows.map((r) => ({
-//     date: r.period,
-//     revenue: Number((r.revenueCents / 100).toFixed(2)),
-//     profit: Number(((r.revenueCents - r.costCents) / 100).toFixed(2)),
-//     orders: r.ordersCount,
-//   }));
-// }
-
 export async function getRevenueTrend(
   days: number,
   interval: "day" | "week" | "month",
