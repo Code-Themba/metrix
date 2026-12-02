@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sales & KPI Intelligence Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  </head>
+  <body class="bg-slate-950 text-slate-100 min-h-screen p-6">
+    <div class="max-w-7xl mx-auto space-y-6">
+      <!-- Header & Filters -->
+      <div
+        class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800 pb-4"
+      >
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight">
+            Sales & KPI Metrics Dashboard
+          </h1>
+          <p class="text-sm text-slate-400">
+            Real-time PostgreSQL aggregation & time-series analytics
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <select
+            id="daysFilter"
+            class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm"
+          >
+            <option value="7">Last 7 Days</option>
+            <option value="30" selected>Last 30 Days</option>
+            <option value="90">Last 90 Days</option>
+          </select>
+          <select
+            id="regionFilter"
+            class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm"
+          >
+            <option value="ALL">All Regions</option>
+            <option value="Gauteng">Gauteng</option>
+            <option value="Western Cape">Western Cape</option>
+            <option value="KwaZulu-Natal">KwaZulu-Natal</option>
+            <option value="Eastern Cape">Eastern Cape</option>
+          </select>
+          <select
+            id="intervalFilter"
+            class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm"
+          >
+            <option value="day" selected>Daily</option>
+            <option value="week">Weekly</option>
+            <option value="month">Monthly</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <p class="text-xs uppercase text-slate-400">Total Revenue</p>
+          <p id="kpiRevenue" class="text-2xl font-bold mt-1">R 0.00</p>
+          <p id="kpiGrowth" class="text-xs mt-2 text-emerald-400">--</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <p class="text-xs uppercase text-slate-400">Gross Profit</p>
+          <p id="kpiProfit" class="text-2xl font-bold mt-1">R 0.00</p>
+          <p id="kpiMargin" class="text-xs mt-2 text-slate-400">Margin: 0%</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <p class="text-xs uppercase text-slate-400">Completed Orders</p>
+          <p id="kpiOrders" class="text-2xl font-bold mt-1">0</p>
+          <p class="text-xs mt-2 text-slate-400">Excludes refunded orders</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <p class="text-xs uppercase text-slate-400">Avg. Order Value (AOV)</p>
+          <p id="kpiAov" class="text-2xl font-bold mt-1">R 0.00</p>
+          <p class="text-xs mt-2 text-slate-400">Per completed checkout</p>
+        </div>
+      </div>
+
+      <!-- Time-Series Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-slate-300">
+              Revenue (Line) vs. Order Volume (Bar)
+            </h2>
+            <span class="text-xs text-slate-400">Dual-Axis Trend</span>
+          </div>
+          <canvas id="comboTrendChart" height="150"></canvas>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-slate-300">
+              Revenue vs. Gross Profit Over Time
+            </h2>
+            <span class="text-xs text-slate-400">ZAR Comparison</span>
+          </div>
+          <canvas id="profitBarChart" height="150"></canvas>
+        </div>
+      </div>
+
+      <!-- Top Products Table & Region Breakdown -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div
+          class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5"
+        >
+          <h2 class="text-sm font-semibold text-slate-300 mb-4">
+            Top Performing Products
+          </h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead
+                class="text-xs uppercase text-slate-400 border-b border-slate-800"
+              >
+                <tr>
+                  <th class="py-2">SKU</th>
+                  <th class="py-2">Product</th>
+                  <th class="py-2">Category</th>
+                  <th class="py-2 text-right">Units Sold</th>
+                  <th class="py-2 text-right">Revenue (ZAR)</th>
+                </tr>
+              </thead>
+              <tbody
+                id="productsBody"
+                class="divide-y divide-slate-800"
+              ></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h2 class="text-sm font-semibold text-slate-300 mb-4">
+            Revenue by Region
+          </h2>
+          <canvas id="regionChart" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const fmtZAR = (val) =>
+        "R " +
+        Number(val).toLocaleString("en-ZA", { minimumFractionDigits: 2 });
+
+      let comboTrendChart, profitBarChart, regionChart;
+
+      async function loadDashboard() {
+        const days = document.getElementById("daysFilter").value;
+        const region = document.getElementById("regionFilter").value;
+        const interval = document.getElementById("intervalFilter").value;
+        const qs = `?days=${days}&region=${encodeURIComponent(region)}`;
+
+        const [summary, trend, topProducts, regions] = await Promise.all([
+          fetch(`/api/v1/metrics/summary${qs}`).then((r) => r.json()),
+          fetch(`/api/v1/metrics/trend${qs}&interval=${interval}`).then((r) =>
+            r.json(),
+          ),
+          fetch(`/api/v1/metrics/top-products${qs}`).then((r) => r.json()),
+          fetch(`/api/v1/metrics/regions?days=${days}`).then((r) => r.json()),
+        ]);
+
+        // Update KPI cards
+        const k = summary.kpis;
+        document.getElementById("kpiRevenue").textContent = fmtZAR(
+          k.totalRevenue,
+        );
+        document.getElementById("kpiProfit").textContent = fmtZAR(
+          k.grossProfit,
+        );
+        document.getElementById("kpiMargin").textContent =
+          `Margin: ${k.profitMarginPct}%`;
+        document.getElementById("kpiOrders").textContent = k.totalOrders;
+        document.getElementById("kpiAov").textContent = fmtZAR(
+          k.averageOrderValue,
+        );
+
+        const growthEl = document.getElementById("kpiGrowth");
+        const sign = k.revenueGrowthPct >= 0 ? "+" : "";
+        growthEl.textContent = `${sign}${k.revenueGrowthPct}% vs previous ${days}d`;
+        growthEl.className = `text-xs mt-2 ${
+          k.revenueGrowthPct >= 0 ? "text-emerald-400" : "text-rose-400"
+        }`;
+
+        // Prepare time-series arrays
+        const labels = trend.data.map((d) => d.date);
+        const revenues = trend.data.map((d) => d.revenue);
+        const profits = trend.data.map((d) => d.profit);
+        const orderCounts = trend.data.map((d) => d.orders);
+
+        // 1. Dual-Axis Combo Chart (Line for Revenue + Bar for Order Count)
+        if (comboTrendChart) comboTrendChart.destroy();
+        comboTrendChart = new Chart(
+          document.getElementById("comboTrendChart"),
+          {
+            data: {
+              labels,
+              datasets: [
+                {
+                  type: "line",
+                  label: "Revenue (ZAR)",
+                  data: revenues,
+                  borderColor: "#38bdf8",
+                  backgroundColor: "rgba(56, 189, 248, 0.15)",
+                  borderWidth: 2.5,
+                  tension: 0.3,
+                  fill: true,
+                  yAxisID: "y",
+                  order: 1,
+                },
+                {
+                  type: "bar",
+                  label: "Completed Orders",
+                  data: orderCounts,
+                  backgroundColor: "rgba(129, 140, 248, 0.45)",
+                  borderColor: "#818cf8",
+                  borderWidth: 1,
+                  borderRadius: 4,
+                  yAxisID: "y1",
+                  order: 2,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              interaction: { mode: "index", intersect: false },
+              plugins: { legend: { labels: { color: "#cbd5e1" } } },
+              scales: {
+                x: {
+                  ticks: { color: "#94a3b8" },
+                  grid: { color: "rgba(148, 163, 184, 0.08)" },
+                },
+                y: {
+                  type: "linear",
+                  position: "left",
+                  ticks: {
+                    color: "#38bdf8",
+                    callback: (v) => "R " + v.toLocaleString("en-ZA"),
+                  },
+                  grid: { color: "rgba(148, 163, 184, 0.08)" },
+                },
+                y1: {
+                  type: "linear",
+                  position: "right",
+                  ticks: { color: "#818cf8", precision: 0 },
+                  grid: { drawOnChartArea: false },
+                },
+              },
+            },
+          },
+        );
+
+        // 2. Grouped Bar Chart (Revenue vs. Gross Profit Over Time)
+        if (profitBarChart) profitBarChart.destroy();
+        profitBarChart = new Chart(document.getElementById("profitBarChart"), {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "Revenue (ZAR)",
+                data: revenues,
+                backgroundColor: "#38bdf8",
+                borderRadius: 4,
+              },
+              {
+                label: "Gross Profit (ZAR)",
+                data: profits,
+                backgroundColor: "#34d399",
+                borderRadius: 4,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            interaction: { mode: "index", intersect: false },
+            plugins: { legend: { labels: { color: "#cbd5e1" } } },
+            scales: {
+              x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
+              y: {
+                ticks: {
+                  color: "#94a3b8",
+                  callback: (v) => "R " + v.toLocaleString("en-ZA"),
+                },
+                grid: { color: "rgba(148, 163, 184, 0.08)" },
+              },
+            },
+          },
+        });
+
+        // 3. Region Doughnut Chart
+        if (regionChart) regionChart.destroy();
+        regionChart = new Chart(document.getElementById("regionChart"), {
+          type: "doughnut",
+          data: {
+            labels: regions.regions.map((r) => r.region),
+            datasets: [
+              {
+                data: regions.regions.map((r) => r.revenue),
+                backgroundColor: ["#38bdf8", "#34d399", "#fbbf24", "#f472b6"],
+                borderWidth: 0,
+              },
+            ],
+          },
+          options: { plugins: { legend: { labels: { color: "#cbd5e1" } } } },
+        });
+
+        // 4. Populate Top Products Table
+        document.getElementById("productsBody").innerHTML = topProducts.products
+          .map(
+            (p) => `
+              <tr>
+                <td class="py-2.5 font-mono text-xs text-slate-400">${p.sku}</td>
+                <td class="py-2.5 font-medium">${p.name}</td>
+                <td class="py-2.5 text-slate-400">${p.category}</td>
+                <td class="py-2.5 text-right">${p.unitsSold}</td>
+                <td class="py-2.5 text-right font-semibold">${fmtZAR(p.revenue)}</td>
+              </tr>
+            `,
+          )
+          .join("");
+      }
+
+      document
+        .getElementById("daysFilter")
+        .addEventListener("change", loadDashboard);
+      document
+        .getElementById("regionFilter")
+        .addEventListener("change", loadDashboard);
+      document
+        .getElementById("intervalFilter")
+        .addEventListener("change", loadDashboard);
+
+      loadDashboard();
+    </script>
+  </body>
+</html>
